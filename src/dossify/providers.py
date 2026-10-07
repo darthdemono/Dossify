@@ -29,6 +29,7 @@ CURRENT_PROVIDER_SPECS = (
     ProviderSpec("takeout", "activity", ("searches", "youtube", "location", "play")),
     ProviderSpec("google_takeout", "activity", ("searches", "youtube")),
     ProviderSpec("daily_csv", "health", ("daily_totals",)),
+    ProviderSpec("pinned", "journal", ("kept_lines",)),
     ProviderSpec("lastfm", "media", ("scrobbles",)),
     ProviderSpec("navidrome", "media", ("plays",)),
     ProviderSpec("jellyfin", "media", ("plays",)),

@@ -49,7 +49,7 @@ class ElteConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     enabled: bool = True
-    neptun_ics: Path | None = None    # a Neptun calendar export (.ics); the timetable is read from this file only
+    neptun_ics: Path | list[Path] | None = None    # Neptun calendar export(s) (.ics); the timetable is read from these files only
     canvas: bool = True               # submissions
     grades: bool = True               # graded_at timeline
     profile: Path | None = None       # an EltePortal institution profile; the bundled one when omitted
@@ -70,6 +70,12 @@ def _client(typed: ElteConfig):
     elteportal, canvas, elte_config = _library()
     client = elteportal.Client(profile_path=typed.profile, config_path=typed.settings)
     return client, canvas, elte_config
+
+
+def _ics_paths(typed: ElteConfig) -> list[Path]:
+    value = typed.neptun_ics
+    items = [] if value is None else value if isinstance(value, list) else [value]
+    return [Path(item).expanduser() for item in items]
 
 
 def _iso(value: str | None) -> datetime | None:
@@ -156,6 +162,36 @@ def canvas_facts(canvas, token: str, want_submissions: bool, want_grades: bool) 
     return out
 
 
+class _timetable_memory:
+    """Timetable events seen before.  A calendar feed rolls over each term, so past events would
+    otherwise drop out of the journal; they are kept in the cache folder, one JSON file."""
+
+    def __init__(self) -> None:
+        from dossify import journal
+
+        self.path = Path(journal.CACHE) / "memory-elteportal-timetable.json"
+
+    def load(self) -> list[Fact]:
+        import json
+
+        try:
+            return [Fact.model_validate(item) for item in json.loads(self.path.read_text(encoding="utf-8"))]
+        except (OSError, ValueError):
+            return []
+
+    def save(self, fresh: list[Fact]) -> None:
+        import json
+
+        known = {(f.observed_at, f.display): f for f in self.load()}
+        known.update({(f.observed_at, f.display): f for f in fresh})
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps([f.model_dump(mode="json") for f in known.values()],
+                                            ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+
+
 class ElteAdapter:
     config_model = ElteConfig
     manifest = AdapterManifest(
@@ -182,8 +218,7 @@ class ElteAdapter:
         if typed.canvas or typed.grades:
             _library()                         # fail early, with the install hint, when it is missing
             warnings.append(f"GET requests to {self._host(typed)} with the Canvas token EltePortal resolves; nothing is written.")
-        if typed.neptun_ics:
-            path = Path(typed.neptun_ics).expanduser()
+        for path in _ics_paths(typed):
             if path.is_file():
                 stat = path.stat()
                 reads.append(PlannedRead(locator=str(path.resolve()), reason="Neptun calendar export",
@@ -200,8 +235,20 @@ class ElteAdapter:
         zone = journal.TZ_DEFAULT
         facts: list[Fact] = []
         today = datetime.now(zone).strftime("%Y-%m-%d")
+        seen = set()
+        memory = _timetable_memory()
+        for stored in memory.load():
+            seen.add((stored.observed_at, stored.display))
+            facts.append(stored)
+        fresh: list[Fact] = []
         for read in plan.reads:
-            facts += timetable(Path(read.locator).read_text(encoding="utf-8", errors="replace"), today, read.locator, zone)
+            for fact in timetable(Path(read.locator).read_text(encoding="utf-8", errors="replace"), today, read.locator, zone):
+                key = (fact.observed_at, fact.display)
+                if key not in seen:                # an event present in two exports is one event
+                    seen.add(key)
+                    facts.append(fact)
+                    fresh.append(fact)
+        memory.save(fresh)
         if typed.canvas or typed.grades:
             client, canvas, elte_config = _client(typed)
             with elte_config.use(client.profile, client.settings):
@@ -234,8 +281,7 @@ class ElteAdapter:
                 except Exception:
                     rows.append((False, "Canvas token resolves",
                                  "set CANVAS_API_KEY or configure an EltePortal secret backend (see its docs/secrets.md)"))
-        if typed.neptun_ics:
-            path = Path(typed.neptun_ics).expanduser()
+        for path in _ics_paths(typed):
             rows.append((path.is_file(), f"Neptun calendar export exists ({path.name})",
                          "export your Neptun calendar to that path"))
         return rows

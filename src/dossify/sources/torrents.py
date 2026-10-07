@@ -1,10 +1,11 @@
 """Download completions from qBittorrent resume files.
 
-Options: dir (the BT_backup folder)."""
+Options: dir (the BT_backup folder), remember (default true: keep downloads whose resume file is gone)."""
 
 import glob, os
 from collections import defaultdict
 
+from dossify import journal as J
 from dossify.journal import epoch_local, nest
 
 TIER = "optional"
@@ -64,7 +65,7 @@ def a_torrents():
                  ["%s · %s" % (t, n) for t, n in rows[:12]], "torrents")
         if f:
             out.append(f)
-    return out
+    return J.remembered("torrents", out) if _O.get("remember", True) else out   # a removed torrent loses its resume file
 
 
 READERS = {"torrents": a_torrents}

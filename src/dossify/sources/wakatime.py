@@ -6,7 +6,7 @@ import json, os
 from datetime import datetime, timedelta
 
 from dossify import journal as J
-from dossify.journal import Fact, _hm
+from dossify.journal import Fact, _dur
 
 TIER = "optional"
 
@@ -65,9 +65,9 @@ def a_wakatime():
         pass
     out = []
     for date, d in days.items():
-        projects = ", ".join("%s (%s)" % (n, _hm(s)) for n, s in d["p"]
+        projects = ", ".join("%s (%s)" % (n, _dur(s)) for n, s in d["p"]
                              if s >= 60 and n != "Unknown Project")
-        text = "Coded %s%s" % (_hm(d["s"]), ": " + projects if projects else "")
+        text = "Coded %s%s" % (_dur(d["s"]), ": " + projects if projects else "")
         out.append(Fact(date, None, text, "wakatime"))
     return out
 

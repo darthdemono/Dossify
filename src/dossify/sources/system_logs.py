@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 
 from dossify import journal as J
-from dossify.journal import Fact, UTC, _hm, _hours, epoch_local
+from dossify.journal import Fact, UTC, _clock, _hours, epoch_local
 from dossify import oslog
 
 TIER = "optional"
@@ -18,10 +18,10 @@ _O: dict = {}   # this provider's options, set by the registry before each read
 def _span(on, off):
     """`HH:MM-HH:MM`, with the day offset when a session runs past midnight."""
     if off is None:
-        return "%s-" % _hm(on)
+        return "%s-" % _clock(on)
     gap = (datetime.fromtimestamp(off, UTC).astimezone(J.TZ_DEFAULT).date()
            - datetime.fromtimestamp(on, UTC).astimezone(J.TZ_DEFAULT).date()).days
-    return "%s-%s%s" % (_hm(on), _hm(off), " +%dd" % gap if gap else "")
+    return "%s-%s%s" % (_clock(on), _clock(off), " +%dd" % gap if gap else "")
 
 
 def a_boots():
@@ -51,7 +51,7 @@ def a_boots():
             text = "PC on, %d sessions, %s up" % (len(sess), _hours(up))
         if notes:
             text += " (%s)" % ", ".join(notes)
-        out.append(Fact(date, _hm(sess[0]["on"]), text, "boots"))
+        out.append(Fact(date, _clock(sess[0]["on"]), text, "boots"))
     return out
 
 

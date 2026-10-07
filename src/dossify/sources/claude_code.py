@@ -1,10 +1,11 @@
 """AI coding-assistant session transcripts on this machine.
 
-Options: projects_dir (default ~/.claude/projects)."""
+Options: projects_dir (default ~/.claude/projects), remember (default true: keep sessions whose transcript has since been deleted)."""
 
 import glob, json, os
 from datetime import datetime
 
+from dossify import journal as J
 from dossify.journal import Fact
 
 TIER = "optional"
@@ -41,6 +42,8 @@ def a_claude():
                 continue
             out.append(Fact(dt.strftime("%Y-%m-%d"), dt.strftime("%H:%M"),
                             "Claude session: %s (%d messages)" % (label, n), "claude"))
+    if _O.get("remember", True):          # transcripts are deleted after a while; the journal keeps the history
+        return J.remembered("claude", out, key=lambda f: (f.date, f.time, f.text.rsplit(" (", 1)[0]))
     return out
 
 

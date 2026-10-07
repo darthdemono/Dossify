@@ -41,7 +41,7 @@ DATE_IN_TEXT = re.compile(
 NUMBER = r"-?\(?(?:\d[\d.,]*|\.\d+)\)?"
 PDF_LINE = re.compile(
     rf"^\s*(?P<d1>\S+)(?:\s+(?P<d2>\d{{4}}[-./]\d{{2}}[-./]\d{{2}}\.?|\d{{2}}[-/.]\d{{2}}[-/.]\d{{4}}))?\s+"
-    rf"(?P<desc>.*?\S)\s+(?P<a>{NUMBER})(?:\s+(?P<b>{NUMBER}))?(?:\s*\(.*\))?\s*$")
+    rf"(?P<desc>.*?\S)\s+(?P<a>{NUMBER})(?:\s+(?P<b>{NUMBER}))?(?:\s+(?P<c>{NUMBER}))?(?:\s*\(.*\))?\s*$")
 
 
 class Transaction(NamedTuple):
@@ -54,6 +54,8 @@ class Transaction(NamedTuple):
     card: bool               # the type says a card was used
     origin: str              # "csv" or "pdf"
     whole: bool = False      # show amounts as whole units, as the source's own option asks
+    charged: float | None = None    # what the bank originally charged in another currency, when it prints it
+    charged_currency: str = ""
 
 
 class Source(NamedTuple):
@@ -63,6 +65,7 @@ class Source(NamedTuple):
     currency: str = ""            # used when the file does not state one
     whole_units: bool = False     # round displayed amounts to whole units
     card_prefixes: tuple[str, ...] = ()   # descriptions starting with these are card purchases
+    charged_currency: str = ""    # a lone number under a PDF line is read as the original charge in this currency
 
 
 def parse_date(value: str) -> tuple[str, str | None] | None:
@@ -164,18 +167,39 @@ def parse_pdf_text(text: str, source: Source | str = "") -> list[Transaction]:
     found = re.search(r"\b(?:Currency|Ccy)\b\W{0,3}([A-Z]{3})\b", text)
     currency = found.group(1) if found else source.currency
     out = []
+    lone = re.compile(r"^\s*([\d,]+\.\d{2})\s*$")
     opening = re.search(r"(?:opening|previous|brought forward)\s+balance\D{0,12}(" + NUMBER + ")", text, re.I)
     previous_balance = parse_amount(opening.group(1)) if opening else None
     for line in text.splitlines():
+        extra = lone.match(line) if source.charged_currency else None
+        if extra and out and out[-1].charged is None:
+            out[-1] = out[-1]._replace(charged=parse_amount(extra.group(1)), charged_currency=source.charged_currency)
+            continue
         m = PDF_LINE.match(line)
         stamp = parse_date(m.group("d1")) if m else None
         if not m or not stamp or SUMMARY_LINE.search(m.group("desc")):
             continue
-        amount = parse_amount(m.group("a"))
-        balance = parse_amount(m.group("b")) if m.group("b") else None
+        desc = m.group("desc").strip()
+        a, b, c = m.group("a"), m.group("b"), m.group("c")
+        debit_credit = None
+        if c:
+            # Three trailing numbers are debit, credit, balance when exactly one of the first two
+            # is zero.  Otherwise the first belongs to the description (an id or an original amount).
+            va, vb = parse_amount(a), parse_amount(b)
+            if (va == 0) != (vb == 0):
+                debit_credit = (va, vb)
+                amount, balance = (va if vb == 0 else vb), parse_amount(c)
+            else:
+                desc, a, b = f"{desc} {a}", b, c
+        if debit_credit is None:
+            amount = parse_amount(a)
+            balance = parse_amount(b) if b else None
         if amount is None:
             continue
-        if balance is not None:
+        if debit_credit is not None:
+            signed = -abs(amount) if debit_credit[1] == 0 else abs(amount)
+            previous_balance = balance
+        elif balance is not None:
             if previous_balance is None:
                 # No opening balance to compare with: the first line's direction is
                 # unknowable from the page, so follow its sign and default to money out.
@@ -185,7 +209,7 @@ def parse_pdf_text(text: str, source: Source | str = "") -> list[Transaction]:
             previous_balance = balance
         else:
             signed = amount
-        party = m.group("desc").strip()
+        party = desc
         out.append(Transaction(stamp[0], stamp[1], signed, currency, party, "", _is_card(party, source),
                                "pdf", source.whole_units))
     return out
@@ -239,4 +263,6 @@ def describe(t: Transaction, name) -> str:
         text = f"Received {amount} from {who}"
     if t.note and len(t.note) <= 90 and t.note != t.party:
         text += f" ({t.note})"
+    if t.charged is not None:
+        text += f" ({money(t.charged, t.charged_currency, True)} as charged)"
     return text

@@ -1,6 +1,6 @@
 """Bank statements (CSV and PDF): the counterparty cleaner and the reader.
 
-Options: sources, names, strip_prefixes, strip_suffixes, accent_digraphs, contacts_csv."""
+Options: sources (each a path or a table: path, currency, whole_units, card_prefixes, charged_currency), names, strip_prefixes, strip_suffixes, accent_digraphs, contacts_csv."""
 
 import csv, glob, os, re
 from pathlib import Path
@@ -68,7 +68,8 @@ def _source(item):
     if isinstance(item, str):
         return Source(Path(item))
     return Source(Path(os.path.expanduser(item["path"])), str(item.get("currency") or ""),
-                  bool(item.get("whole_units")), tuple(item.get("card_prefixes") or ()))
+                  bool(item.get("whole_units")), tuple(item.get("card_prefixes") or ()),
+                  str(item.get("charged_currency") or ""))
 
 
 def bank_name(raw):

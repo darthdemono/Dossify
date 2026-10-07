@@ -1,6 +1,6 @@
 """Account activity from the GitHub API (pushes are skipped; git reads those).
 
-Options: user, api_key_env or api_key_command."""
+Options: user, api_key_env or api_key_command, remember (default true: keep events the API no longer lists)."""
 
 import json
 
@@ -50,7 +50,8 @@ def a_github():
             repo = (e.get("repo") or {}).get("name", "")
             if date and repo:
                 out.append(Fact(date, time, "GitHub: %s %s" % (verb, repo), "github"))
-    return list(dict.fromkeys(out))
+    out = list(dict.fromkeys(out))
+    return J.remembered("github", out) if _O.get("remember", True) else out   # the events window is short
 
 
 READERS = {"github": a_github}
