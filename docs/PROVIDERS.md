@@ -7,16 +7,16 @@ Common conventions: `export` is the folder of an unzipped data download (one pat
 | Provider | Tier | What it reads | Options |
 |---|---|---|---|
 | `arr` | optional | Grabbed and imported items from Sonarr and Radarr history databases. | sonarr_db, radarr_db. |
-| `bank_statements` | core | Bank statements (CSV and PDF): the counterparty cleaner and the reader. | sources, names, strip_prefixes, strip_suffixes, accent_digraphs, contacts_csv. |
+| `bank_statements` | core | Bank statements (CSV and PDF): the counterparty cleaner and the reader. | sources (each a path or a table: path, currency, whole_units, card_prefixes, charged_currency), names, strip_prefixes, strip_suffixes, accent_digraphs, contacts_csv. |
 | `discord` | core | Chat exports from Discord and Snapchat (data-request archives). | export (the extracted archive folder, or several). |
 | `snapchat` | core | Chat exports from Discord and Snapchat (data-request archives). | export (the extracted archive folder, or several). |
-| `claude` | optional | AI coding-assistant session transcripts on this machine. | projects_dir (default ~/.claude/projects). |
+| `claude` | optional | AI coding-assistant session transcripts on this machine. | projects_dir (default ~/.claude/projects), remember (default true: keep sessions whose transcript has since been deleted). |
 | `commute` | optional | Travel either side of a shift, from calendar events named 'Travel ...'. | work_pattern, home_pattern, psql (command prefix), nextcloud_user, nextcloud_calendars, ics (list of {url_env | url_command}). |
 | `daily_csv` | core | Daily totals from any CSV with one row per day (steps, distance, calories, minutes, anything numeric). | files (a file, a folder, a glob, or a list of them), title, date_column (default date), date_format (default %Y-%m-%d), columns (a list of tables: column or columns, label, scale, format, kind = "distance" to space a unit like 3km). |
 | `docs` | optional | Documents created, from DD-MM-YYYY dates in file names under chosen folders. | root (default workspace_root), folders. |
 | `games` | optional | Game plays kept in the durable OS log. | none |
 | `git` | core | Commits from local git repositories. | roots (folders of repos), repos (single repos), author_terms. |
-| `github` | optional | Account activity from the GitHub API (pushes are skipped; git reads those). | user, api_key_env or api_key_command. |
+| `github` | optional | Account activity from the GitHub API (pushes are skipped; git reads those). | user, api_key_env or api_key_command, remember (default true: keep events the API no longer lists). |
 | `immich_db` | optional | Photos taken, from an Immich database. | psql (command prefix opening psql), self_names, not_mine_names, cameras (model to label), special_album, derived_name_pattern, camera_name_pattern. |
 | `jellyfin` | optional | Plays from a Jellyfin library database. | user, db (path to jellyfin.db). |
 | `lastfm` | optional | Scrobbles fetched from the Last.fm API and cached. | user, api_key_env or api_key_command, cache. |
@@ -26,6 +26,7 @@ Common conventions: `export` is the folder of an unzipped data download (one pat
 | `instagram` | core | Instagram and Facebook data-download exports. | export, messages ('none' counts only; 'threads' also names who), title_renames, communities, noise_chats. |
 | `navidrome` | optional | Plays from a Navidrome database that a scrobbler did not receive. | db. |
 | `ncloud` | optional | Activity counts from a Nextcloud database. | psql (a command prefix that opens psql on the database). |
+| `pinned` | core | Facts you keep by hand: a CSV of dated lines that no export can regenerate. | files (a file, a folder of CSVs, a glob, or a list of them). |
 | `files` | optional | Files opened, from the desktop's recently-used list. | file (default ~/.local/share/recently-used.xbel). |
 | `saves` | optional | Play sessions from save-analyser markdown reports. | dir, files, default_game (the game name used before a report names one). |
 | `simkl` | optional | Watch history from the Simkl API, or a CSV backup when the API is not set up. | api_key_env or api_key_command, token_file, backup_csv. |
@@ -34,7 +35,7 @@ Common conventions: `export` is the folder of an unzipped data download (one pat
 | `dnf` | optional | Boots, desktop logins, package changes and crashes, from the durable OS log. | crashes.ignore (executable substrings to skip). |
 | `logins` | optional | Boots, desktop logins, package changes and crashes, from the durable OS log. | crashes.ignore (executable substrings to skip). |
 | `takeout` | core | Google Takeout activity (search, YouTube, Chrome, location, Play, Fit). | export, search_text, browser_urls, known_places ([lat, lng, radius_km, name] rows). |
-| `torrents` | optional | Download completions from qBittorrent resume files. | dir (the BT_backup folder). |
+| `torrents` | optional | Download completions from qBittorrent resume files. | dir (the BT_backup folder), remember (default true: keep downloads whose resume file is gone). |
 | `wakatime` | optional | Hours coded per day from the WakaTime API. | api_key_env or api_key_command. |
 | `worklog` | optional | Shifts from a markdown work-log table. | path, label (a short employer name shown before the role). |
 

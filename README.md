@@ -35,6 +35,7 @@ Sources come in three tiers, and the table below says which is which. **Core** s
 | `takeout` | activity | searches, youtube, location, play | core | typed_wrapped |
 | `google_takeout` | activity | searches, youtube | core | stable_typed |
 | `daily_csv` | health | daily_totals | core | typed_wrapped |
+| `pinned` | journal | kept_lines | core | typed_wrapped |
 | `lastfm` | media | scrobbles | optional | typed_wrapped |
 | `navidrome` | media | plays | optional | typed_wrapped |
 | `jellyfin` | media | plays | optional | typed_wrapped |
