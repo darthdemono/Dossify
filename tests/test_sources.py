@@ -162,3 +162,80 @@ def test_example_config_loads_and_every_active_block_is_a_known_provider() -> No
     known = {p["name"] for p in provider_manifest()} | set()
     assert set(config.providers) <= known
     assert config.output.profile == "journal" and config.privacy.preset == "balanced"
+
+
+def test_durations_and_clock_times_are_different_helpers() -> None:
+    # They once shared a name, so a 34 minute call rendered as the time of day "06:34".
+    assert journal._dur(5) == "0 min" and journal._dur(34 * 60) == "34 min" and journal._dur(3700) == "1 h 02 min"
+    journal.TZ_DEFAULT = __import__("zoneinfo").ZoneInfo("UTC")
+    journal.TZ_HISTORY = []
+    assert journal._clock(3600 * 5 + 60) == "05:01"
+
+
+def test_a_lone_number_under_a_pdf_line_is_the_original_charge_only_when_asked(tmp_path: Path) -> None:
+    from dossify import bank_statements as bank
+
+    text = "Opening Balance 1,000.00\n05-Mar-2026   PRCR/SHOP   100.00   900.00\n              260.00\n"
+    plain = bank.parse_pdf_text(text, bank.Source(tmp_path, "BDT", True, ("PRCR",)))
+    assert plain[0].charged is None
+    asked = bank.parse_pdf_text(text, bank.Source(tmp_path, "BDT", True, ("PRCR",), "HUF"))
+    assert asked[0].charged == 260.0
+    assert bank.describe(asked[0], lambda s: "Shop") == "Paid 100 BDT at Shop (260 HUF as charged)"
+
+
+def test_pinned_lines_survive_exactly_as_written(tmp_path: Path) -> None:
+    from dossify.sources import pinned
+
+    (tmp_path / "keep.csv").write_text("date,time,text\n2026-09-06,14:17,Kept line\n2026-09-07,,No clock\nbad,12:00,Skipped\n2026-09-08,12:00,\n")
+    pinned._O = {"files": str(tmp_path)}
+    assert [(f.date, f.time, f.text) for f in pinned.a_pinned()] == [
+        ("2026-09-06", "14:17", "Kept line"), ("2026-09-07", None, "No clock")]
+    pinned._O = {}
+    assert pinned.a_pinned() == []
+
+
+def test_remembered_keeps_what_a_forgetful_source_dropped_and_newest_wins(tmp_path: Path) -> None:
+    config = config_for(tmp_path, "")
+    journal.configure(config)
+    key = lambda f: (f.date, f.time, f.text.rsplit(" (", 1)[0])
+    first = [journal.Fact("2026-01-01", "10:00", "Session A (10 messages)", "x"),
+             journal.Fact("2026-01-02", "11:00", "Session B (5 messages)", "x")]
+    assert len(journal.remembered("t", first, key)) == 2
+    later = [journal.Fact("2026-01-01", "10:00", "Session A (40 messages)", "x")]      # B was deleted, A grew
+    merged = journal.remembered("t", later, key)
+    assert [f.text for f in merged] == ["Session A (40 messages)", "Session B (5 messages)"]
+
+
+def test_the_elte_timetable_memory_round_trips(tmp_path: Path) -> None:
+    from dossify.integrations import elteportal as elte
+
+    config = config_for(tmp_path, "")
+    journal.configure(config)
+    memory = elte._timetable_memory()
+    assert memory.load() == []
+    facts = elte.timetable("BEGIN:VEVENT\nDTSTART:20260310T080000Z\nSUMMARY:Lecture\nEND:VEVENT\n", "2026-10-07", "x", journal.TZ_DEFAULT)
+    memory.save(facts)
+    memory.save([])
+    assert [f.display for f in elte._timetable_memory().load()] == ["Scheduled: Lecture"]
+
+
+@pytest.mark.parametrize("name", sorted(registry.readers()))
+def test_every_reader_runs_without_a_name_or_import_error(name: str, tmp_path: Path, monkeypatch) -> None:
+    """A moved or cleaned-up module must not reference a name it no longer has."""
+    config = config_for(tmp_path, "")
+    journal.configure(config)
+    monkeypatch.setattr(journal, "OS_LOG_DIR", str(tmp_path))
+    module, reader = registry.readers()[name]
+    module._O = {"projects_dir": str(tmp_path), "file": str(tmp_path / "none"), "profiles": str(tmp_path),
+                 "remember": False, "dir": str(tmp_path / "none")}
+    try:
+        reader()
+    except (NameError, AttributeError, ImportError, TypeError) as exc:
+        pytest.fail(f"{name} is broken: {type(exc).__name__}: {exc}")
+
+
+def test_relative_paths_in_a_provider_block_resolve_against_the_config_folder(tmp_path: Path) -> None:
+    config = config_for(tmp_path, "")
+    journal.configure(config)
+    assert journal.listify("data/x.csv") == [str(tmp_path.resolve() / "data" / "x.csv")]
+    assert journal.listify(["/abs/y", "~"])[0] == "/abs/y" and journal.listify(None) == []
