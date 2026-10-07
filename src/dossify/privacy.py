@@ -16,7 +16,7 @@ GRANULARITIES = ("raw", "count", "hidden")
 # Which data class each legacy journal source carries.  A source missing here
 # carries no class a policy can restrict and always renders raw.
 SOURCE_CLASS = {
-    "instagram": "message_content", "facebook": "message_content",
+    "instagram": "message_content", "ai_chats": "message_content", "facebook": "message_content",
     "discord": "message_content", "snapchat": "message_content", "mail": "message_content",
     "takeout": "search_terms",
     "commute": "location",
