@@ -31,6 +31,7 @@ TZ_HISTORY: list[tuple[datetime, object]] = []   # (until, zone) spans before th
 GC_ROSTER_MAX = 200
 GC_INLINE_MAX = 6
 OS_LOG_DIR = ""
+CONFIG_DIR = ""                          # the folder holding dossify.toml
 
 Fact = namedtuple("Fact", "date time text src")
 
@@ -49,17 +50,19 @@ def system_zone():
 def configure(config) -> None:
     """Bind this engine to one private Dossify configuration."""
     global ARCHIVE, BASE, CACHE, SOURCES, _IDENTITY, PROVIDERS, TZ_DEFAULT, TZ_HISTORY
-    global GC_ROSTER_MAX, GC_INLINE_MAX, OS_LOG_DIR
+    global GC_ROSTER_MAX, GC_INLINE_MAX, OS_LOG_DIR, IDENTITY_STAMP, CONFIG_DIR
     from dossify.sources import registry
 
     if not config.output_dir:
         raise ValueError("dossify.toml needs output_dir")
+    CONFIG_DIR = str(config.base_dir or "")
     BASE = str(config.output_dir.resolve())
     ARCHIVE = str((config.journal.workspace_root or config.output_dir.parent).resolve())
     CACHE = str((config.journal.cache_dir or Path(HOME, ".cache", "dossify")).resolve())
     PROVIDERS = {name: dict(values) for name, values in config.providers.items()}
     people = load_people(config.people_file) if config.people_file and config.people_file.is_file() else {}
     _IDENTITY = journal_identity(people)
+    IDENTITY_STAMP = "%s:%s" % (config.people_file.stat().st_size, int(config.people_file.stat().st_mtime)) if people else ""
     TZ_DEFAULT = ZoneInfo(config.timezone) if config.timezone else system_zone()
     TZ_HISTORY = sorted(((span.until, ZoneInfo(span.zone)) for span in config.timezone_history),
                         key=lambda pair: pair[0])
@@ -71,11 +74,21 @@ def configure(config) -> None:
 
 
 def listify(value):
-    """A config value that may be one string or a list, as a list of expanded paths or strings."""
+    """A config value that may be one string or a list, as a list of paths.
+
+    ``~`` expands, and a relative path means relative to the folder holding ``dossify.toml``.
+    """
     if value in (None, ""):
         return []
     items = [value] if isinstance(value, (str, os.PathLike, dict)) else list(value)
-    return [os.path.expanduser(i) if isinstance(i, str) else i for i in items]
+    out = []
+    for item in items:
+        if isinstance(item, str):
+            item = os.path.expanduser(item)
+            if CONFIG_DIR and not os.path.isabs(item):
+                item = os.path.join(CONFIG_DIR, item)
+        out.append(item)
+    return out
 
 
 def secret(options, name="api_key"):
@@ -225,15 +238,43 @@ def iso_local(s):
 
 # The cache is keyed on the export files, so a change to the parsers would not
 # invalidate it on its own. Bump this whenever an export adapter's output changes.
-CACHE_VERSION = 25
+CACHE_VERSION = 26
 # Set to the running provider's options before each read, so changing an option (say, turning
 # message text on) can never serve a result cached under different options.
 CACHE_SALT = ""
+# Names are baked into cached lines, so a change to People.json must invalidate them too.
+IDENTITY_STAMP = ""
 
 
 def lastfm_cache_path():
     """Where the Last.fm scrobble cache lives (shared with the reader that de-duplicates against it)."""
     return os.path.expanduser(str(PROVIDERS.get("lastfm", {}).get("cache") or os.path.join(CACHE, "lastfm.json")))
+
+
+def remembered(tag, facts, key=None):
+    """Facts from a source that forgets (old transcripts, a short event window), plus every fact it
+    ever returned before.
+
+    The union is kept in the cache folder as ``memory-<tag>.json``.  ``key`` names what makes two
+    lines the same thing; the newest wins, so a session that grew keeps one line with the new count.
+    Delete the file to forget.
+    """
+    key = key or (lambda f: (f.date, f.time, f.text))
+    store = os.path.join(CACHE, "memory-%s.json" % tag)
+    try:
+        previous = [Fact(*row) for row in json.load(open(store, encoding="utf-8"))]
+    except (OSError, ValueError, TypeError):
+        previous = []
+    merged = {key(f): f for f in previous}
+    merged.update({key(f): f for f in facts})
+    out = sorted(merged.values(), key=lambda f: (f.date, f.time or "", f.text))
+    try:
+        os.makedirs(CACHE, exist_ok=True)
+        with open(store, "w", encoding="utf-8") as handle:
+            json.dump([list(f) for f in out], handle, ensure_ascii=False)
+    except OSError:
+        pass
+    return out
 
 
 def cached(tag, paths, build):
@@ -246,7 +287,7 @@ def cached(tag, paths, build):
     if not paths:
         return []
     try:
-        key = json.dumps([CACHE_VERSION, CACHE_SALT] +
+        key = json.dumps([CACHE_VERSION, CACHE_SALT, IDENTITY_STAMP] +
                          [[p, os.path.getsize(p), int(os.path.getmtime(p))] for p in paths])
     except OSError:
         return build(paths)
@@ -529,14 +570,14 @@ def _meta_counts(root, service, out, skip):
 
 
 
-def _hm(seconds):
+def _dur(seconds):
     m = int(round(seconds / 60.0))
     return "%d h %02d min" % (m // 60, m % 60) if m >= 60 else "%d min" % m
 
 
 
 
-def _hm(ts):
+def _clock(ts):
     return epoch_local(ts)[1]
 
 

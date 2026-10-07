@@ -98,6 +98,7 @@ class DossifyConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    base_dir: Path | None = Field(default=None, exclude=True)    # the folder holding dossify.toml; relative paths in provider blocks resolve here
     people_file: Path | None = None
     output_dir: Path | None = None
     timezone: str | None = None          # IANA name; default is the machine's own
@@ -124,6 +125,7 @@ def load_config(path: Path) -> DossifyConfig:
             "[journal] rules_file is retired: its settings now live in dossify.toml, as options on "
             "[providers.<name>] blocks. See docs/MIGRATING.md for where each old key went.")
     base = path.parent.resolve()
+    config.base_dir = base
     if config.people_file and not config.people_file.is_absolute():
         config.people_file = base / config.people_file
     if config.output_dir and not config.output_dir.is_absolute():

@@ -25,6 +25,13 @@
           "type": "string"
         },
         {
+          "items": {
+            "format": "path",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
           "type": "null"
         }
       ],

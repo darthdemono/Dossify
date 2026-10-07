@@ -6,7 +6,7 @@ import glob, json, os, re
 from collections import defaultdict
 
 from dossify import journal as J
-from dossify.journal import CACHE_VERSION, Fact, _hm, epoch_local, jload, meta_text, nest, plural
+from dossify.journal import CACHE_VERSION, Fact, _dur, epoch_local, jload, meta_text, nest, plural
 from dossify.people import normalize_identifier
 
 TIER = "core"
@@ -24,7 +24,7 @@ def cached_obj(tag, paths, build):
     if not paths:
         return build(paths)
     try:
-        key = json.dumps([CACHE_VERSION, J.CACHE_SALT] +
+        key = json.dumps([CACHE_VERSION, J.CACHE_SALT, J.IDENTITY_STAMP] +
                          [[p, os.path.getsize(p), int(os.path.getmtime(p))] for p in paths])
     except OSError:
         return build(paths)
@@ -380,7 +380,7 @@ def _meta_messages(root, service, out, handles=None, rosters=None, gcdays=None):
     for date, rows in calls.items():
         # A zero duration is left bare rather than called "missed", which is
         # not something the file actually says.
-        lines = ["%s \u00b7 %s%s" % (t, name, " (%s)" % _hm(d) if d else "")
+        lines = ["%s \u00b7 %s%s" % (t, name, " (%s)" % _dur(d) if d else "")
                  for t, name, d in sorted(rows)]
         f = nest(date, "Called on %s:" % where, lines, service.lower())
         if f:
