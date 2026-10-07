@@ -88,6 +88,15 @@ def parser() -> argparse.ArgumentParser:
     people_commands.add_parser(
         "claims", help="list identity claims and any contradictions"
     ).add_argument("config", type=Path)
+    enrich = people_commands.add_parser(
+        "enrich", help="add the missing username or display name to People.json from friend lists"
+    )
+    enrich.add_argument("config", type=Path)
+    enrich.add_argument("lists", nargs="+", type=Path, help="Instagram relationships or Facebook friends JSON")
+    enrich.add_argument("--site", choices=["instagram", "facebook"], help="needed only for a plain list of rows")
+    enrich.add_argument("--apply", action="store_true", help="write People.json (a dry run otherwise)")
+    enrich.add_argument("--report", type=Path, help="write the Markdown report here")
+    enrich.add_argument("--snapshot-dir", type=Path, help="keep a copy of People.json before writing")
     reconcile = people_commands.add_parser(
         "reconcile", help="reconcile exact-name People, Nextcloud, and Immich records"
     )
@@ -342,6 +351,27 @@ def main() -> None:
         findings = identity_claims.contradictions(claims)
         print("\n".join(["", *findings]) if findings else "\nno contradictions")
         raise SystemExit(1 if findings else 0)
+    if args.command == "people" and args.people_command == "enrich":
+        import shutil
+        from datetime import datetime
+
+        from dossify import enrich as enrichment
+        from dossify.sync import _atomic_json_write
+
+        entries = [e for path in args.lists for e in enrichment.load_entries(path, args.site)]
+        people = json.loads(config.people_file.read_text(encoding="utf-8"))
+        enriched, result = enrichment.enrich(people, entries)
+        text = enrichment.report_markdown(result, [p.name for p in args.lists], args.apply)
+        if args.report:
+            args.report.write_text(text, encoding="utf-8")
+        print(text.split("## ")[0].split("# People enrichment report")[1].strip())
+        if args.apply and result.changed:
+            if args.snapshot_dir:
+                args.snapshot_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(config.people_file, args.snapshot_dir / f"People.before-enrich-{datetime.now():%Y%m%dT%H%M%S}.json")
+            _atomic_json_write(config.people_file, enriched)
+            print(f"wrote {config.people_file}")
+        return
     if args.command == "people" or args.command == "sync":
         from dossify.sync import run
 
