@@ -20,6 +20,7 @@ CURRENT_PROVIDER_SPECS = (
     ProviderSpec("git", "development", ("commits",)),
     ProviderSpec("wakatime", "development", ("coding_time",)),
     ProviderSpec("claude", "ai", ("sessions",)),
+    ProviderSpec("ai_chats", "ai", ("chat_counts",)),
     ProviderSpec("bank_statements", "finance", ("transactions",)),
     ProviderSpec("mail", "communications", ("messages",)),
     ProviderSpec("instagram", "social", ("posts", "stories", "messages", "calls")),
