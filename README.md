@@ -197,6 +197,10 @@ Resumable typed imports: emits only facts within the overlap window before the l
 
 Single-user, read-only OAuth (authorization code with PKCE, loopback redirect) for a `[oauth.<provider>]` block. Network access needs `allow_network = true` and an `allowed_hosts` list; the token is stored mode 0600 in the file you name; `logout` revokes at the provider when a revocation URL is set, then deletes the token. No provider-specific integration ships; write one as an external adapter.
 
+### `dossify people enrich <config> <lists...> [--site instagram|facebook] [--apply] [--report file] [--snapshot-dir dir]`
+
+Fills in the missing half of an account in `People.json` from friend lists that pair a username with a display name: the Instagram relationships JSON, the Facebook friends JSON, or any list of `{name, username}` rows (give `--site`). If the username is already known, the display name is added; if the display name is already known, the username is added. Matching is exact and normalised, as everywhere else. A name or username that points at two people, or at two different people in one entry, is reported and left alone. Nobody is created and nothing is removed, and entries that match nobody are only counted. A person with several accounts on a site also gets a paired account-and-display record so the pairing survives. It is a dry run unless you pass `--apply`, matching always uses `People.json` as it was when the run started (so the order of the list never matters), and the report flags additions made on a one-word display name for a second look. Two scripts that produce the lists live in the `social-list-exporters` project.
+
 ### `dossify profiles`, `dossify people reconcile <config>`, `dossify people claims <config>`
 
 `profiles` lists the output profiles. `people reconcile` is the clearer name for `dossify sync`, which still works. `people claims` lists every identity as a claim with provider, validity period and provenance, and reports identifiers held by two people at overlapping times; it never merges anything by fuzzy match.
