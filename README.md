@@ -26,6 +26,7 @@ Sources come in three tiers, and the table below says which is which. **Core** s
 | `git` | development | commits | core | typed_wrapped |
 | `wakatime` | development | coding_time | optional | typed_wrapped |
 | `claude` | ai | sessions | optional | typed_wrapped |
+| `ai_chats` | ai | chat_counts | core | typed_wrapped |
 | `bank_statements` | finance | transactions | core | typed_wrapped |
 | `mail` | communications | messages | core | typed_wrapped |
 | `instagram` | social | posts, stories, messages, calls | core | typed_wrapped |
@@ -151,6 +152,7 @@ For each platform: request your data from its account settings, choose a machine
 | `facebook` | the unzipped Facebook download | posts, comments, check-ins, message counts | thread names only with `messages = "threads"` |
 | `discord` | the unzipped Discord data package | message counts per day | counts only |
 | `snapchat` | the unzipped Snapchat download | what the export carries per day | counts only |
+| `ai_chats` | the unzipped download of each AI assistant (one entry per assistant, with a label) | messages you sent, per day and assistant, in how many conversations | titles only with `titles = true`; your words never |
 | `takeout` | a folder holding one Takeout per Google account, or a single account's Takeout | searches, YouTube watching, Chrome hosts, Timeline movement, Play installs, Fit | search text only with `search_text = true`, hosts only with `browser_urls = true` |
 
 Message bodies are never written to the journal. By default a chat is a count; with `messages = "threads"` it also names who the chat is with. Rename or group chats with `title_renames`, `communities` and `noise_chats` on the provider. The privacy policy still applies on top, so `minimal` can hide a whole source.

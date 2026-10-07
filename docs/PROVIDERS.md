@@ -6,6 +6,7 @@ Common conventions: `export` is the folder of an unzipped data download (one pat
 
 | Provider | Tier | What it reads | Options |
 |---|---|---|---|
+| `ai_chats` | core | Conversations with AI assistants, from the data download each service lets you request. | export (a list; each a folder, or a table with path and label), titles (default false). |
 | `arr` | optional | Grabbed and imported items from Sonarr and Radarr history databases. | sonarr_db, radarr_db. |
 | `bank_statements` | core | Bank statements (CSV and PDF): the counterparty cleaner and the reader. | sources (each a path or a table: path, currency, whole_units, card_prefixes, charged_currency), names, strip_prefixes, strip_suffixes, accent_digraphs, contacts_csv. |
 | `discord` | core | Chat exports from Discord and Snapchat (data-request archives). | export (the extracted archive folder, or several). |
