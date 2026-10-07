@@ -91,3 +91,21 @@ def test_a_transaction_in_both_csv_and_pdf_is_reported_once(tmp_path: Path, monk
 def test_unreadable_rows_are_skipped_not_guessed(tmp_path: Path) -> None:
     (tmp_path / "c.csv").write_text("Date,Amount,Description\nyesterday,5,x\n2026-01-01,abc,y\n2026-01-02,7,z\n")
     assert [r.signed for r in bank.collect([tmp_path])] == [7.0]
+
+
+THREE_COLUMNS = """Currency: BDT
+ 05-Jul-2026   TRANSFER IN NOTE                    0.00     10,000.00     10,140.36
+ 05-Jul-2026   CARD/SHOP 41710 /FCY 12656.00   5,260.75          0.00      4,879.61
+ 10-Jul-2026   SERVICE FEE: 2026                  125.00          0.00      3,181.60
+"""
+
+
+def test_debit_credit_balance_layout_reads_the_nonzero_column_with_its_direction() -> None:
+    rows = bank.parse_pdf_text(THREE_COLUMNS)
+    assert [(r.signed, r.party) for r in rows] == [
+        (10000.0, "TRANSFER IN NOTE"), (-5260.75, "CARD/SHOP 41710 /FCY 12656.00"), (-125.0, "SERVICE FEE: 2026")]
+
+
+def test_a_trailing_id_in_the_description_is_not_mistaken_for_a_column() -> None:
+    rows = bank.parse_pdf_text("Opening Balance 5,000.00\n01-Mar-2026   SUBSCRIPTION 7   1,000.00   4,000.00\n")
+    assert [(r.signed, r.party) for r in rows] == [(-1000.0, "SUBSCRIPTION 7")]
