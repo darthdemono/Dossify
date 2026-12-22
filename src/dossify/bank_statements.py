@@ -170,6 +170,11 @@ def parse_pdf_text(text: str, source: Source | str = "") -> list[Transaction]:
     lone = re.compile(r"^\s*([\d,]+\.\d{2})\s*$")
     opening = re.search(r"(?:opening|previous|brought forward)\s+balance\D{0,12}(" + NUMBER + ")", text, re.I)
     previous_balance = parse_amount(opening.group(1)) if opening else None
+    if previous_balance is None:
+        # "Balance Forward  0.00  0.00  627.86": the balance is the last figure on the line.
+        forward = re.search(r"^\s*balance\s+(?:forward|b/?f)\b(.*)$", text, re.I | re.M)
+        figures = re.findall(NUMBER, forward.group(1)) if forward else []
+        previous_balance = parse_amount(figures[-1]) if figures else None
     for line in text.splitlines():
         extra = lone.match(line) if source.charged_currency else None
         if extra and out and out[-1].charged is None:

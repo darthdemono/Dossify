@@ -109,3 +109,14 @@ def test_debit_credit_balance_layout_reads_the_nonzero_column_with_its_direction
 def test_a_trailing_id_in_the_description_is_not_mistaken_for_a_column() -> None:
     rows = bank.parse_pdf_text("Opening Balance 5,000.00\n01-Mar-2026   SUBSCRIPTION 7   1,000.00   4,000.00\n")
     assert [(r.signed, r.party) for r in rows] == [(-1000.0, "SUBSCRIPTION 7")]
+
+
+def test_balance_forward_line_sets_direction_of_first_row():
+    text = (
+        "Currency : BDT\n"
+        "DATE  PARTICULARS  WITHDRAW  DEPOSIT  BALANCE\n"
+        "      Balance Forward      0.00      0.00      627.86\n"
+        "02-Sep-2026     IB/FTR/SOMEONE/NO                      10,000.00      10,627.86\n"
+    )
+    [tx] = bank.parse_pdf_text(text, "BDT")
+    assert tx.signed == 10000
