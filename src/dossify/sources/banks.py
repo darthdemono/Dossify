@@ -1,6 +1,6 @@
 """Bank statements (CSV and PDF): the counterparty cleaner and the reader.
 
-Options: sources (each a path or a table: path, currency, whole_units, card_prefixes, charged_currency), names, strip_prefixes, strip_suffixes, accent_digraphs, contacts_csv."""
+Options: sources (each a path or a table: path, currency, whole_units, card_prefixes, charged_currency), names, strip_prefixes, strip_suffixes, accent_digraphs, contacts_csv (exact name matches only)."""
 
 import csv, glob, os, re
 from pathlib import Path
@@ -17,16 +17,16 @@ _CONTACTS = None
 
 
 def contact_name(raw):
-    """A counterparty that is a person, under the name his address book uses.
+    """A counterparty that is exactly a contact's name, or None.
 
-    Statements print people surname-first and inconsistently: `Smith John` one
-    month, `john smith` the next. Matching on the export means a new friend
-    needs no code change, and nobody gets renamed on a guess: every
-    token has to line up, so a single shared first name never matches.
+    Exact means exact: the statement's counterparty must equal a name in the contacts export, character
+    for character.  Nothing is matched by shared words, prefixes, order or similarity, because two people
+    can share a surname or a first name.  A bank that prints a person differently from the contact is
+    handled by writing the pair down once under ``names``.
     """
     global _CONTACTS
     if _CONTACTS is None:
-        _CONTACTS = []
+        _CONTACTS = set()
         wanted = os.path.expanduser(str(_O.get("contacts_csv") or ""))
         pattern = wanted if os.path.isabs(wanted) else os.path.join(J.ARCHIVE, wanted)
         for f in (sorted(glob.glob(pattern))[-1:] if wanted else []):
@@ -34,31 +34,10 @@ def contact_name(raw):
                 for row in csv.DictReader(open(f, encoding="utf-8")):
                     name = (row.get("File As") or row.get("Name") or row.get("Display Name") or "").strip()
                     if name:
-                        _CONTACTS.append((name, {t for t in re.findall(r"[a-z]+", name.lower())
-                                                 if len(t) > 2}))
+                        _CONTACTS.add(name)
             except (OSError, ValueError):
                 pass
-    want = {t for t in re.findall(r"[a-z]+", (raw or "").lower()) if len(t) > 2}
-    if len(want) < 2:
-        return None
-    for name, toks in _CONTACTS:
-        if len(toks) < 2:
-            continue
-        if all(any(t.startswith(w) or w.startswith(t) for t in toks) for w in want):
-            return name
-    # Transliterated names differ by a letter between the bank and the book:
-    # one letter between the bank and the book. Compare the whole sorted
-    # name and demand a very close match, so only a spelling gap is bridged.
-    import difflib
-    mine = " ".join(sorted(want))
-    best, score = None, 0.0
-    for name, toks in _CONTACTS:
-        if len(toks) < 2 or len(toks) != len(want):
-            continue
-        r = difflib.SequenceMatcher(None, mine, " ".join(sorted(toks))).ratio()
-        if r > score:
-            best, score = name, r
-    return best if score >= 0.88 else None
+    return raw if raw in _CONTACTS else None
 
 
 def _source(item):
@@ -88,7 +67,7 @@ def bank_name(raw):
         if re.search(pat, up):
             return name
     # Banks can write a transfer as `SENDER/RECIPIENT`. Try the whole string,
-    # then each half, so a configured contact still resolves when order varies.
+    # then each half, for an exact contact name.
     person = contact_name(t)
     if not person:
         for part in re.split(r"\s*/\s*", t):

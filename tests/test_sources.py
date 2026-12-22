@@ -239,3 +239,14 @@ def test_relative_paths_in_a_provider_block_resolve_against_the_config_folder(tm
     journal.configure(config)
     assert journal.listify("data/x.csv") == [str(tmp_path.resolve() / "data" / "x.csv")]
     assert journal.listify(["/abs/y", "~"])[0] == "/abs/y" and journal.listify(None) == []
+
+
+def test_bank_contact_match_is_exact(tmp_path):
+    from dossify.sources import banks
+    banks._CONTACTS = {"Ann Example"}
+    try:
+        assert banks.contact_name("Ann Example") == "Ann Example"
+        assert banks.contact_name("ANN EXA") is None
+        assert banks.contact_name("Ann") is None
+    finally:
+        banks._CONTACTS = None
