@@ -1,8 +1,11 @@
-"""Download completions from qBittorrent resume files.
+"""Download completions from qBittorrent: its Web API, its resume files, or both.
 
-Options: dir (the BT_backup folder), remember (default true: keep downloads whose resume file is gone)."""
+Options: url (the Web UI address; credentials come from the environment variables named by username_env and
+password_env, default QBITTORRENT_USERNAME and QBITTORRENT_PASSWORD), container (a Docker container to ask instead,
+using the Web UI's local-host authentication bypass, with container_url inside it, default http://localhost:8080),
+dir (the BT_backup folder), remember (default true: keep downloads whose torrent is gone)."""
 
-import glob, os
+import glob, http.cookiejar, json, os, subprocess, urllib.parse, urllib.request
 from collections import defaultdict
 
 from dossify import journal as J
@@ -35,11 +38,45 @@ def _bdecode(data, i=0):
     return data[j + 1:j + 1 + n], j + 1 + n
 
 
+def _api_completions():
+    """(completion time, name) for every finished torrent the Web API lists; [] when it cannot be reached."""
+    box = str(_O.get("container") or "")
+    if box:
+        inside = str(_O.get("container_url") or "http://localhost:8080").rstrip("/")
+        try:
+            out = subprocess.run(["docker", "exec", box, "curl", "-s", "-m", "30", inside + "/api/v2/torrents/info"],
+                                 capture_output=True, text=True, timeout=60, check=True).stdout
+            rows = json.loads(out)
+        except Exception:
+            return []
+        return [(int(r["completion_on"]), r.get("name") or "") for r in rows if int(r.get("completion_on") or 0) > 0]
+    base = str(_O.get("url") or "").rstrip("/")
+    user = os.environ.get(str(_O.get("username_env") or "QBITTORRENT_USERNAME"), "")
+    password = os.environ.get(str(_O.get("password_env") or "QBITTORRENT_PASSWORD"), "")
+    if not base or not user or not password:
+        return []
+    try:
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        form = urllib.parse.urlencode({"username": user, "password": password}).encode()
+        login = urllib.request.Request(base + "/api/v2/auth/login", data=form, headers={"Referer": base})
+        if opener.open(login, timeout=20).read().decode().strip() != "Ok.":
+            return []
+        info = urllib.request.Request(base + "/api/v2/torrents/info", headers={"Referer": base})
+        rows = json.loads(opener.open(info, timeout=30).read().decode())
+    except Exception:
+        return []
+    return [(int(r["completion_on"]), r.get("name") or "") for r in rows if int(r.get("completion_on") or 0) > 0]
+
+
 def a_torrents():
-    """When a download finished, out of qBittorrent's own resume files."""
+    """When a download finished, out of qBittorrent's Web API and its own resume files."""
     d = os.path.expanduser(str(_O.get("dir") or ""))   # qBittorrent BT_backup folder
     byday = defaultdict(list)
-    for p in sorted(glob.glob(os.path.join(d, "*.fastresume"))):
+    for done, name in _api_completions():
+        date, time = epoch_local(done)
+        if date and name:
+            byday[date].append((time, name[:90]))
+    for p in sorted(glob.glob(os.path.join(d, "*.fastresume"))) if d else []:
         try:
             blob, _ = _bdecode(open(p, "rb").read())
         except Exception:
@@ -60,7 +97,7 @@ def a_torrents():
             byday[date].append((time, name.decode("utf-8", "replace")[:90]))
     out = []
     for date, rows in byday.items():
-        rows.sort()
+        rows = sorted(set(rows))
         f = nest(date, "Downloads finished:",
                  ["%s · %s" % (t, n) for t, n in rows[:12]], "torrents")
         if f:
@@ -69,4 +106,4 @@ def a_torrents():
 
 
 READERS = {"torrents": a_torrents}
-LABELS = {'torrents': 'Downloads read from torrent client resume files.'}
+LABELS = {'torrents': 'Downloads read from the torrent client.'}
