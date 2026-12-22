@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A `*_command` credential that exits with an error is ignored. Its output was used as the key.
+
 ## 1.1.0 - 2026-10-07
 
 - **One config file.** `Journal Rules.json` is retired. Every personal setting is now an option on the `[providers.<name>]` block it belongs to, and a source runs only when it has a block. See `docs/MIGRATING.md` and `docs/PROVIDERS.md` (generated from the source modules).

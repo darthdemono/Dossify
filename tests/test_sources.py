@@ -129,6 +129,8 @@ def test_secret_comes_from_the_environment_or_a_command_never_the_file(monkeypat
     assert journal.secret({"url_command": ["printf", "u"]}, "url") == "u"
     assert journal.secret({"api_key": "plain text in the file"}) is None
     assert journal.secret({"api_key_command": ["definitely-not-a-command-xyz"]}) is None
+    # Bug: the output of a failing command was used as the credential.
+    assert journal.secret({"api_key_command": ["sh", "-c", "echo vault is locked; exit 7"]}) is None
 
 
 def test_the_retired_rules_file_names_where_to_look(tmp_path: Path) -> None:
