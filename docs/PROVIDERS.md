@@ -36,7 +36,7 @@ Common conventions: `export` is the folder of an unzipped data download (one pat
 | `dnf` | optional | Boots, desktop logins, package changes and crashes, from the durable OS log. | crashes.ignore (executable substrings to skip). |
 | `logins` | optional | Boots, desktop logins, package changes and crashes, from the durable OS log. | crashes.ignore (executable substrings to skip). |
 | `takeout` | core | Google Takeout activity (search, YouTube, Chrome, location, Play, Fit). | export, search_text, browser_urls, known_places ([lat, lng, radius_km, name] rows). |
-| `torrents` | optional | Download completions from qBittorrent resume files. | dir (the BT_backup folder), remember (default true: keep downloads whose resume file is gone). |
+| `torrents` | optional | Download completions from qBittorrent: its Web API, its resume files, or both. | url (the Web UI address; credentials come from the environment variables named by username_env and password_env, default QBITTORRENT_USERNAME and QBITTORRENT_PASSWORD), container (a Docker container to ask instead, using the Web UI's local-host authentication bypass, with container_url inside it, default http://localhost:8080), dir (the BT_backup folder), remember (default true: keep downloads whose torrent is gone). |
 | `wakatime` | optional | Hours coded per day from the WakaTime API. | api_key_env or api_key_command. |
 | `worklog` | optional | Shifts from a markdown work-log table. | path, label (a short employer name shown before the role). |
 
