@@ -20,10 +20,17 @@ def ig(name, username):
     return Entry("instagram", name, username, "t.json")
 
 
-def test_a_known_username_gains_its_display_name_and_matching_ignores_case() -> None:
-    result, report = enrich(people(), [ig("Ann Example", "ANN_EX")])
+def test_a_known_username_gains_its_display_name() -> None:
+    result, report = enrich(people(), [ig("Ann Example", "ann_ex")])
     assert result["Ann Example"]["instagram_names"] == ["Ann 🌸", "Ann Example"]
     assert report.names_added == [("Ann Example", "instagram", "Ann Example")] and not report.conflicts
+
+
+def test_matching_is_exact_not_folded_not_normalised_not_fuzzy() -> None:
+    # same letters, different case; a styled lookalike; a near miss: none of them is a match
+    for name, username in (("ann 🌸", "ANN_EX"), ("𝓐𝓷𝓷 🌸", "ann.ex"), ("Ann 🌸 ", "ann_exx")):
+        result, report = enrich(people(), [ig(name, username)])
+        assert result == enrich(people(), [])[0] and report.unmatched == 1 and not report.changed
 
 
 def test_a_known_display_name_gains_its_username_and_nobody_is_created() -> None:
@@ -42,10 +49,9 @@ def test_ambiguity_and_conflicts_are_reported_and_left_alone() -> None:
     assert len(report.conflicts) == 1
 
 
-def test_a_second_account_is_paired_with_its_display_name() -> None:
+def test_a_second_account_adds_flat_lists_only() -> None:
     result, report = enrich(people(), [ig("Bobby B", "bobby")])
-    assert {"handle": "bobby", "display": "Bobby B"} in result["Bob Sample"]["instagram"]
-    assert report.pairs_added == [("Bob Sample", "bobby", "Bobby B")]
+    assert "instagram" not in result["Bob Sample"] and report.pairs_added == []
     again, second = enrich(result, [ig("Bobby B", "bobby")])
     assert again == result and not second.changed                 # running it twice changes nothing
 
@@ -91,3 +97,13 @@ def test_one_word_display_name_matches_are_flagged_for_a_second_look() -> None:
     _, report = enrich(data, [ig("Annie", "ann_new")])
     assert report.weak == [("Ann Example", "instagram", "ann_new", "Annie")]
     assert "Check these" in report_markdown(report, ["x"], False)
+
+
+def test_a_person_can_rule_out_a_username_or_name_and_it_is_never_added() -> None:
+    data = people()
+    data["Ann Example"]["not_instagram_usernames"] = ["wrong_ann"]
+    data["Ann Example"]["not_instagram_names"] = ["Other Ann"]
+    result, report = enrich(data, [ig("Ann 🌸", "wrong_ann"), ig("Other Ann", "ann_ex")])
+    assert "wrong_ann" not in result["Ann Example"]["instagram_usernames"]
+    assert "Other Ann" not in result["Ann Example"]["instagram_names"]
+    assert len(report.refused) == 2 and "Refused" in report_markdown(report, ["x"], False)
