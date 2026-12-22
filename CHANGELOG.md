@@ -3,6 +3,10 @@
 ## Unreleased
 
 - A `*_command` credential that exits with an error is ignored. Its output was used as the key.
+- `people enrich` matches names and usernames character for character, can be told what never to add (`not_instagram_usernames` and its kin), and writes only the flat lists.
+- Bank contacts match on the exact name only. A statement's "balance forward" line now gives the first row its direction.
+- qBittorrent downloads can be read from the Web API as well as resume files. Several Meta exports are read together, and calls name the person.
+- Plain `[words]` in journal lines are escaped so they are not read as broken links.
 
 ## 1.1.0 - 2026-10-07
 
