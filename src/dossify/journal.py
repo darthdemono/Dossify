@@ -90,10 +90,13 @@ def secret(options, name="api_key"):
     command = options.get(name + "_command")
     if command:
         try:
-            out = subprocess.run(list(command), capture_output=True, text=True, timeout=60).stdout.strip()
+            done = subprocess.run(list(command), capture_output=True, text=True, timeout=60)
         except Exception:
             return None
-        return out or None
+        # A command that failed may still have printed something: an error message is not a key.
+        if done.returncode:
+            return None
+        return done.stdout.strip() or None
     return None
 
 
