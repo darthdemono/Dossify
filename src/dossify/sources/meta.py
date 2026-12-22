@@ -44,25 +44,32 @@ def cached_obj(tag, paths, build):
     return data
 
 
-def meta_root(kind):
-    """The extracted Instagram or Facebook export, found by its marker folder.
+def meta_roots(kind):
+    """Every extracted Instagram or Facebook export, found by its marker folder, oldest name first.
 
-    Searched across every export root, because the two exports do not have to
-    live on the same disk.
+    Meta can export a date range, so a full export plus later partial ones all count; each is read and the facts
+    are merged. Searched across every export root, because the exports do not have to live on one disk.
     """
     marker = "your_%s_activity" % kind
+    found = []
     for root in J.listify(_O.get("export")):
         if not os.path.isdir(root):
             continue
         cands = [root] + sorted(glob.glob(os.path.join(root, "*")))
         cands += sorted(glob.glob(os.path.join(root, "*", "*")))
         for d in cands:
-            if not os.path.isdir(d):
+            if not os.path.isdir(d) or d in found:
                 continue
             if os.path.isdir(os.path.join(d, marker)) or os.path.isdir(
                     os.path.join(d, "personal_information")) and kind in os.path.basename(d).lower():
-                return d
-    return None
+                found.append(d)
+    return found
+
+
+def meta_root(kind):
+    """The first export (kept for callers that want one)."""
+    roots = meta_roots(kind)
+    return roots[0] if roots else None
 
 
 def _meta_posts(path, service, out, verb="Posted on"):
@@ -337,7 +344,7 @@ def _meta_messages(root, service, out, handles=None, rosters=None, gcdays=None):
             # A call is a different thing from a chat and carries its own
             # duration: it says who he actually spoke to, and for how long.
             if "call_duration" in m:
-                calls[date].append((time, title, m.get("call_duration") or 0))
+                calls[date].append((time, title, m.get("call_duration") or 0, group))
                 continue
             slot = byday[date].get(title)
             if slot is None:
@@ -380,17 +387,33 @@ def _meta_messages(root, service, out, handles=None, rosters=None, gcdays=None):
     for date, rows in calls.items():
         # A zero duration is left bare rather than called "missed", which is
         # not something the file actually says.
-        lines = ["%s \u00b7 %s%s" % (t, name, " (%s)" % _dur(d) if d else "")
-                 for t, name, d in sorted(rows)]
+        # A call names the person, not the handle; a group call keeps the
+        # group's name and says so.
+        def who(name, group):
+            if group:
+                return name + " [Group Call]"
+            shown = meta_person(name, handles, service)
+            m = re.search(r"\((.+)\)$", shown)
+            return m.group(1) if m else shown
+        lines = ["%s \u00b7 %s%s" % (t, who(name, g), " (%s)" % _dur(d) if d else "")
+                 for t, name, d, g in sorted(rows)]
         f = nest(date, "Called on %s:" % where, lines, service.lower())
         if f:
             out.append(f)
 
 
 def _meta_adapter(kind, service):
-    root = meta_root(kind)
-    if not root:
-        return []
+    seen, out = set(), []
+    for root in meta_roots(kind):
+        for fact in _meta_adapter_one(kind, service, root):
+            key = (fact.date, fact.time, fact.text) if hasattr(fact, "text") else repr(fact)
+            if key not in seen:
+                seen.add(key)
+                out.append(fact)
+    return out
+
+
+def _meta_adapter_one(kind, service, root):
     handles = meta_handles(root) if kind == "instagram" else {}
 
     def build(_paths):
@@ -418,7 +441,7 @@ def _meta_adapter(kind, service):
                 "rosters": rosters,
                 "gcdays": dict((d, sorted(v)) for d, v in gcdays.items())}
     paths = sorted(glob.glob(os.path.join(root, "**", "*.json"), recursive=True))
-    blob = cached_obj("meta-" + kind, paths, build)
+    blob = cached_obj("meta-" + kind + "-" + re.sub(r"\W+", "_", os.path.basename(root)), paths, build)
     J.GC_ROSTERS.update(blob.get("rosters") or {})
     for date, keys in (blob.get("gcdays") or {}).items():
         J.GC_DAYS[date].update(keys)

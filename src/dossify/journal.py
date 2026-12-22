@@ -882,10 +882,22 @@ def refs(sources, numbers):
     return "".join("[^a%d]" % numbers[src] for src in ordered)
 
 
+_LITERAL_BRACKETS = re.compile(r"(?<![\[\\])\[(?![\^\[])([^\[\]\n]*)\](?![\]\(])")
+
+
+def literal_brackets(text):
+    """Escape `[word]` that is plain text in a log line, so a Markdown language
+    server does not read it as a reference link with no definition. Footnotes,
+    wikilinks, inline links and the `[Group Call]` tag are left alone."""
+    return _LITERAL_BRACKETS.sub(
+        lambda m: m.group(0) if m.group(1) == "Group Call" else "\\[%s\\]" % m.group(1), text)
+
+
 def render_fact(f, numbers):
     stamp = "%s \u00b7 " % f.time if f.time else ""
     head, *rest = f.text.split("\n")
-    return ["- %s%s%s" % (stamp, head, refs([f.src], numbers))] + rest
+    return ["- %s%s%s" % (stamp, literal_brackets(head), refs([f.src], numbers))] + [
+        literal_brackets(line) for line in rest]
 
 
 def activity_parts(f):
@@ -944,7 +956,7 @@ def render_activity(groups, numbers):
             children.append((line, src))
         children.sort(key=lambda row: (row[0][:5], row[0]))
         lines.append("- %s%s" % (heads[kind], refs(sources, numbers)))
-        lines.extend("    - %s" % line for line, _src in children)
+        lines.extend("    - %s" % literal_brackets(line) for line, _src in children)
     return lines
 
 
