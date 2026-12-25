@@ -23,6 +23,7 @@ Common conventions: `export` is the folder of an unzipped data download (one pat
 | `lastfm` | optional | Scrobbles fetched from the Last.fm API and cached. | user, api_key_env or api_key_command, cache. |
 | `mail` | core | Mail sent, from a local Thunderbird profile. | profiles (default ~/.thunderbird). |
 | `mal` | optional | Anime list activity from the MyAnimeList API. | user, api_key_env or api_key_command (a client id). |
+| `medialedger` | optional | Watches, plays, reads and listens from a MediaLedger SQLite database. | db, user. |
 | `facebook` | core | Instagram and Facebook data-download exports. | export, messages ('none' counts only; 'threads' also names who), title_renames, communities, noise_chats. |
 | `instagram` | core | Instagram and Facebook data-download exports. | export, messages ('none' counts only; 'threads' also names who), title_renames, communities, noise_chats. |
 | `navidrome` | optional | Plays from a Navidrome database that a scrobbler did not receive. | db. |

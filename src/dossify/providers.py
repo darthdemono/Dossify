@@ -32,6 +32,7 @@ CURRENT_PROVIDER_SPECS = (
     ProviderSpec("daily_csv", "health", ("daily_totals",)),
     ProviderSpec("pinned", "journal", ("kept_lines",)),
     ProviderSpec("lastfm", "media", ("scrobbles",)),
+    ProviderSpec("medialedger", "media", ("plays", "activity")),
     ProviderSpec("navidrome", "media", ("plays",)),
     ProviderSpec("jellyfin", "media", ("plays",)),
     ProviderSpec("mal", "media", ("activity",)),

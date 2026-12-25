@@ -863,12 +863,12 @@ def write_month(ym, byday, apply, emit=None):
 # at a parent bullet's arbitrary time. They are consolidated across services.
 DAY_SUMMARY_BASE = ("wakatime", "daily_csv")
 DAY_SUMMARIES = list(DAY_SUMMARY_BASE)    # typed adapters may add their own via values["summary"]
-ARTEFACT_GROUPS = ("docs", "files", "torrents", "immich", "navidrome", "lastfm")
-MUSIC_SOURCES = ("lastfm", "navidrome")
+ARTEFACT_GROUPS = ("docs", "files", "torrents", "immich", "navidrome", "lastfm", "medialedger_music")
+MUSIC_SOURCES = ("lastfm", "navidrome", "medialedger_music")
 CLOCK_IN_TEXT = ("commute", "worklog")
 CLOCK = re.compile(r"\b([0-2]\d:[0-5]\d)\b")
 ACTIVITY_SOURCES = ("facebook", "instagram", "discord", "snapchat", "takeout", "lastfm",
-                    "navidrome")
+                    "navidrome", "medialedger_music")
 PLATFORM_NAMES = {"facebook": "Messenger", "instagram": "Instagram",
                   "discord": "Discord", "snapchat": "Snapchat"}
 
@@ -952,7 +952,8 @@ def render_activity(groups, numbers):
             elif kind == "watched":
                 line += " (YouTube)"
             elif kind == "listened":
-                line += {"lastfm": " (Last.fm)", "navidrome": " (Navidrome)"}.get(src, "")
+                line += {"lastfm": " (Last.fm)", "navidrome": " (Navidrome)",
+                         "medialedger_music": ""}.get(src, "")
             children.append((line, src))
         children.sort(key=lambda row: (row[0][:5], row[0]))
         lines.append("- %s%s" % (heads[kind], refs(sources, numbers)))

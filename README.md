@@ -38,6 +38,7 @@ Sources come in three tiers, and the table below says which is which. **Core** s
 | `daily_csv` | health | daily_totals | core | typed_wrapped |
 | `pinned` | journal | kept_lines | core | typed_wrapped |
 | `lastfm` | media | scrobbles | optional | typed_wrapped |
+| `medialedger` | media | plays, activity | optional | typed_wrapped |
 | `navidrome` | media | plays | optional | typed_wrapped |
 | `jellyfin` | media | plays | optional | typed_wrapped |
 | `mal` | media | activity | optional | experimental |
