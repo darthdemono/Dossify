@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New optional source `medialedger`: watches, plays, reads and listens from a MediaLedger SQLite database.
 - A `*_command` credential that exits with an error is ignored. Its output was used as the key.
 - `people enrich` matches names and usernames character for character, can be told what never to add (`not_instagram_usernames` and its kin), and writes only the flat lists.
 - Bank contacts match on the exact name only. A statement's "balance forward" line now gives the first row its direction.
